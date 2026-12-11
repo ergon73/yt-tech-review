@@ -1,0 +1,46 @@
+[build-system]
+requires = ["hatchling>=1.25.0"]
+build-backend = "hatchling.build"
+
+[project]
+name = "yt-tech-review"
+version = "0.2.0"
+description = "Hybrid YouTube technical video review toolkit (Lite & Hard modes): two-pass ffmpeg visual triage + pluggable local GPU and cloud ASR/diarization."
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "MIT" }
+dependencies = [
+    "yt-dlp[curl-cffi]>=2026.1.1",
+]
+
+[project.optional-dependencies]
+# Lightweight travel laptop install: zero GPU / PyTorch required
+cloud = [
+    "httpx>=0.28.0",
+]
+# Local RTX GPU workstation install (install torch/torchaudio/torchvision cu128 separately)
+local-gpu = [
+    "faster-whisper>=1.2.0",
+    "whisperx>=3.8.0",
+    "soundfile>=0.13.0",
+    "sherpa-onnx>=2.0.0",
+]
+# Offline zero-token diarization only (no WhisperX/pyannote)
+offline = [
+    "faster-whisper>=1.2.0",
+    "soundfile>=0.13.0",
+    "sherpa-onnx>=2.0.0",
+]
+dev = [
+    "pytest>=8.3.0",
+]
+
+[project.scripts]
+ytreview = "yt_tech_review.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/yt_tech_review"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
