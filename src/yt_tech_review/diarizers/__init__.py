@@ -10,19 +10,22 @@ from yt_tech_review.config import EnvironmentReport, probe_environment
 from yt_tech_review.diarizers.base import DiarizeOptions, DiarizerProvider
 from yt_tech_review.diarizers.deepgram import DeepgramDiarizer
 from yt_tech_review.diarizers.openai_api import OpenAIDiarizer
+from yt_tech_review.diarizers.openrouter import OpenRouterDiarizer
 from yt_tech_review.diarizers.sherpa_local import SherpaLocalDiarizer
 from yt_tech_review.diarizers.whisperx_local import WhisperXDiarizer
 from yt_tech_review.formatters import summarize_speakers, write_diarization_outputs
 from yt_tech_review.models import DiarizationResult
 
 
-VALID_ENGINES = ("auto", "cloud", "whisperx", "sherpa", "deepgram", "openai")
+VALID_ENGINES = ("auto", "cloud", "openrouter", "whisperx", "sherpa", "deepgram", "openai")
 
 
 def select_engine_order(requested: str, env: EnvironmentReport) -> list[str]:
     """Return ordered list of diarization engines to try based on hardware & credentials."""
     if requested == "cloud":
         cloud_order: list[str] = []
+        if env.has_openrouter_key:
+            cloud_order.append("openrouter")
         if env.has_deepgram_key:
             cloud_order.append("deepgram")
         if env.has_openai_key:
@@ -33,17 +36,21 @@ def select_engine_order(requested: str, env: EnvironmentReport) -> list[str]:
 
     order: list[str] = []
     if env.has_cuda:
-        # Home GPU workstation: prefer free high-speed local GPU first, cloud as fallback
+        # Home GPU workstation: prefer free local GPU first, then Cloud-first OpenRouter/Deepgram/OpenAI
         if env.has_whisperx and env.has_hf_token:
             order.append("whisperx")
         if env.has_sherpa and env.offline_models_ready:
             order.append("sherpa")
+        if env.has_openrouter_key:
+            order.append("openrouter")
         if env.has_deepgram_key:
             order.append("deepgram")
         if env.has_openai_key:
             order.append("openai")
     else:
-        # Travel laptop / no GPU: prefer fast cloud APIs first, local CPU as last resort
+        # Travel laptop / no GPU: prefer OpenRouter (MAI-Transcribe-2.5) first, then Deepgram/OpenAI, then CPU
+        if env.has_openrouter_key:
+            order.append("openrouter")
         if env.has_deepgram_key:
             order.append("deepgram")
         if env.has_openai_key:
@@ -56,6 +63,8 @@ def select_engine_order(requested: str, env: EnvironmentReport) -> list[str]:
 
 
 def _make_provider(engine_key: str) -> DiarizerProvider:
+    if engine_key == "openrouter":
+        return OpenRouterDiarizer()
     if engine_key == "whisperx":
         return WhisperXDiarizer()
     if engine_key == "sherpa":

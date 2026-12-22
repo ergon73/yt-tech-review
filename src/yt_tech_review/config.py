@@ -70,6 +70,10 @@ def get_hf_token() -> str | None:
     return None
 
 
+def get_openrouter_key() -> str | None:
+    return os.environ.get("OPENROUTER_API_KEY", "").strip() or None
+
+
 def get_deepgram_key() -> str | None:
     return os.environ.get("DEEPGRAM_API_KEY", "").strip() or None
 
@@ -122,6 +126,7 @@ class EnvironmentReport:
     has_cuda: bool
     gpu_name: str | None
     has_hf_token: bool
+    has_openrouter_key: bool
     has_deepgram_key: bool
     has_openai_key: bool
     has_whisperx: bool
@@ -151,6 +156,7 @@ def probe_environment() -> EnvironmentReport:
         has_cuda=has_cuda,
         gpu_name=gpu_name,
         has_hf_token=bool(get_hf_token()),
+        has_openrouter_key=bool(get_openrouter_key()),
         has_deepgram_key=bool(get_deepgram_key()),
         has_openai_key=bool(get_openai_key()),
         has_whisperx=can_import("whisperx"),

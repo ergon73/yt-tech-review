@@ -1,0 +1,111 @@
+# Default AI / LLM / Software Engineering glossary for pre-ASR hints and post-ASR correction.
+# Add your own domain terms or pass `--glossary path/to/custom.txt`.
+AI
+LLM
+AGI
+ASI
+RLHF
+RL
+SFT
+LoRA
+QLoRA
+MoE
+Mixture-of-Experts
+KV cache
+prefill
+decode
+speculative decoding
+acceptance rate
+quantization
+NVFP4
+FP4
+FP8
+INT4
+GGUF
+vLLM
+SGLang
+llama.cpp
+Ollama
+LM Studio
+Magnitude
+Strata
+DFlash
+OpenAI
+Anthropic
+Claude
+Claude Code
+Claude Opus
+Claude Sonnet
+Claude Mythos
+Codex
+ChatGPT
+OpenRouter
+DeepSeek
+Qwen
+Qwen 4
+Gemini
+Grok
+Mistral
+Voxtral
+Llama
+Hugging Face
+Whisper
+WhisperX
+faster-whisper
+pyannote
+sherpa-onnx
+Deepgram
+AssemblyAI
+ElevenLabs
+Scribe
+MAI-Transcribe
+evals
+эвалы
+benchmark
+WER
+DER
+CUDA
+Vulkan
+Metal
+RTX 5090
+RTX 3090
+PyTorch
+ONNX
+TensorRT
+RAG
+MCP
+API
+CLI
+SDK
+GitHub
+PyPI
+Docker
+Kubernetes
+Linux
+macOS
+Keychain
+IDOR
+BOLA
+SSRF
+XSS
+supply chain
+dependency confusion
+prompt injection
+alignment
+sycophancy
+low-level
+assembly
+Verilog
+Java
+Python
+Rust
+TypeScript
+Go
+Obsidian
+Notion
+Linear
+Jira
+Telegram
+Dictator
+Hermes
+OpenClaw

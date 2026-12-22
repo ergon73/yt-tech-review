@@ -10,6 +10,7 @@ def _env(**overrides) -> EnvironmentReport:
         has_cuda=False,
         gpu_name=None,
         has_hf_token=False,
+        has_openrouter_key=False,
         has_deepgram_key=False,
         has_openai_key=False,
         has_whisperx=False,
@@ -29,21 +30,23 @@ def test_auto_routing_on_gpu_workstation_prefers_local_first() -> None:
         has_hf_token=True,
         has_sherpa=True,
         offline_models_ready=True,
+        has_openrouter_key=True,
         has_deepgram_key=True,
         has_openai_key=True,
     )
-    assert select_engine_order("auto", env) == ["whisperx", "sherpa", "deepgram", "openai"]
+    assert select_engine_order("auto", env) == ["whisperx", "sherpa", "openrouter", "deepgram", "openai"]
 
 
-def test_auto_routing_on_travel_laptop_prefers_cloud_first() -> None:
+def test_auto_routing_on_travel_laptop_prefers_openrouter_first() -> None:
     env = _env(
         has_cuda=False,
+        has_openrouter_key=True,
         has_deepgram_key=True,
         has_openai_key=True,
         has_sherpa=True,
         offline_models_ready=True,
     )
-    assert select_engine_order("auto", env) == ["deepgram", "openai", "sherpa"]
+    assert select_engine_order("auto", env) == ["openrouter", "deepgram", "openai", "sherpa"]
 
 
 def test_explicit_engine_override() -> None:
@@ -51,12 +54,13 @@ def test_explicit_engine_override() -> None:
     assert select_engine_order("deepgram", env) == ["deepgram"]
 
 
-def test_cloud_preset_forces_cloud_even_when_gpu_exists() -> None:
+def test_cloud_preset_forces_cloud_openrouter_first_even_when_gpu_exists() -> None:
     env = _env(
         has_cuda=True,
         has_whisperx=True,
         has_hf_token=True,
+        has_openrouter_key=True,
         has_deepgram_key=True,
         has_openai_key=True,
     )
-    assert select_engine_order("cloud", env) == ["deepgram", "openai"]
+    assert select_engine_order("cloud", env) == ["openrouter", "deepgram", "openai"]

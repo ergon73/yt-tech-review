@@ -15,7 +15,9 @@ from yt_tech_review.config import get_models_dir, load_dotenv_file, probe_enviro
 from yt_tech_review.diarizers import VALID_ENGINES, diarize_audio, select_engine_order
 from yt_tech_review.diarizers.base import DiarizeOptions
 from yt_tech_review.formatters import build_initial_prompt, rename_speakers_in_dir
+from yt_tech_review.glossary import build_combined_glossary
 from yt_tech_review.media import extract_zoom_frames, prepare_media
+from yt_tech_review.polish import polish_transcript_in_dir
 
 
 SEG_MODEL_URL = (
@@ -106,11 +108,23 @@ def cmd_prepare(args: argparse.Namespace) -> int:
                 manifest["warnings"].append("Hard mode requested, but audio download failed.")
             else:
                 orig_lang = (manifest.get("language") or "").split("-")[0].lower() or None
+                custom_gl = Path(args.glossary) if args.glossary else None
+                glossary_terms = build_combined_glossary(
+                    title=manifest.get("title"),
+                    channel=manifest.get("channel"),
+                    chapters=manifest.get("chapters"),
+                    description=manifest.get("description"),
+                    custom_glossary_path=custom_gl,
+                    max_total=40,
+                )
                 prompt = build_initial_prompt(
                     title=manifest.get("title"),
                     channel=manifest.get("channel"),
                     chapters=manifest.get("chapters"),
                 )
+                if glossary_terms:
+                    hint = ", ".join(glossary_terms[:20])
+                    prompt = f"{prompt}. {hint}" if prompt else hint
                 opts = DiarizeOptions(
                     language=args.language or orig_lang,
                     num_speakers=args.num_speakers,
@@ -127,6 +141,13 @@ def cmd_prepare(args: argparse.Namespace) -> int:
                     video_url=args.url,
                 )
                 manifest["diarization"] = res.to_dict(include_turns=False)
+
+        if args.polish and (out_dir / "transcript_diarized.json").exists():
+            manifest["polish"] = polish_transcript_in_dir(
+                out_dir,
+                model=args.polish_model,
+                custom_glossary_path=Path(args.glossary) if args.glossary else None,
+            )
 
     manifest_path = out_dir / "manifest.json"
     manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
@@ -161,6 +182,17 @@ def cmd_rename(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_polish(args: argparse.Namespace) -> int:
+    load_dotenv_file()
+    stats = polish_transcript_in_dir(
+        Path(args.out_dir),
+        model=args.polish_model,
+        custom_glossary_path=Path(args.glossary) if args.glossary else None,
+    )
+    print(json.dumps(stats, ensure_ascii=False, indent=2))
+    return 0
+
+
 def cmd_zoom(args: argparse.Namespace) -> int:
     frames = extract_zoom_frames(Path(args.out_dir), args.times)
     print(json.dumps({"zoom_frames": frames}, ensure_ascii=False, indent=2))
@@ -191,7 +223,10 @@ def build_parser() -> argparse.ArgumentParser:
     p_prep.add_argument("--no-video", action="store_true", help="Skip 720p video download and contact sheets")
     p_prep.add_argument("--force-audio", action="store_true", help="Always download compact audio")
     p_prep.add_argument("--diar-engine", choices=VALID_ENGINES, default="auto")
-    p_prep.add_argument("--cloud", action="store_true", help="Cloud-first preset: prefer cloud diarization (Deepgram -> OpenAI) without local GPU")
+    p_prep.add_argument("--cloud", action="store_true", help="Cloud-first preset: prefer OpenRouter MAI-2.5 -> Deepgram -> OpenAI without local GPU")
+    p_prep.add_argument("--polish", action="store_true", help="Run post-ASR LLM phonetic term & proper-noun correction via OpenRouter")
+    p_prep.add_argument("--polish-model", default=None, help="OpenRouter LLM model for --polish (default: google/gemini-3.5-flash-lite)")
+    p_prep.add_argument("--glossary", default=None, help="Path to custom domain glossary .txt file (one term per line)")
     p_prep.add_argument("--asr-model", default="large-v3")
     p_prep.add_argument("--language", default=None)
     p_prep.add_argument("--num-speakers", type=int, default=None)
@@ -217,6 +252,12 @@ def build_parser() -> argparse.ArgumentParser:
     p_ren.add_argument("--out-dir", required=True)
     p_ren.add_argument("--map", required=True, help="Comma-separated mapping: 'SPEAKER_00=Alice,SPEAKER_01=Bob'")
     p_ren.set_defaults(func=cmd_rename)
+
+    p_pol = sub.add_parser("polish", help="Run post-ASR LLM phonetic correction on existing transcript_diarized.json")
+    p_pol.add_argument("--out-dir", required=True)
+    p_pol.add_argument("--polish-model", default=None, help="OpenRouter model (default: google/gemini-3.5-flash-lite)")
+    p_pol.add_argument("--glossary", default=None, help="Optional custom glossary .txt file")
+    p_pol.set_defaults(func=cmd_polish)
 
     p_zoom = sub.add_parser("zoom", help="Pass-2 high-res 720p frame extraction at exact timestamps")
     p_zoom.add_argument("--out-dir", required=True)
