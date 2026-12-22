@@ -16,11 +16,18 @@ from yt_tech_review.formatters import summarize_speakers, write_diarization_outp
 from yt_tech_review.models import DiarizationResult
 
 
-VALID_ENGINES = ("auto", "whisperx", "sherpa", "deepgram", "openai")
+VALID_ENGINES = ("auto", "cloud", "whisperx", "sherpa", "deepgram", "openai")
 
 
 def select_engine_order(requested: str, env: EnvironmentReport) -> list[str]:
     """Return ordered list of diarization engines to try based on hardware & credentials."""
+    if requested == "cloud":
+        cloud_order: list[str] = []
+        if env.has_deepgram_key:
+            cloud_order.append("deepgram")
+        if env.has_openai_key:
+            cloud_order.append("openai")
+        return cloud_order
     if requested != "auto":
         return [requested]
 

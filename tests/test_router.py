@@ -49,3 +49,14 @@ def test_auto_routing_on_travel_laptop_prefers_cloud_first() -> None:
 def test_explicit_engine_override() -> None:
     env = _env(has_cuda=True)
     assert select_engine_order("deepgram", env) == ["deepgram"]
+
+
+def test_cloud_preset_forces_cloud_even_when_gpu_exists() -> None:
+    env = _env(
+        has_cuda=True,
+        has_whisperx=True,
+        has_hf_token=True,
+        has_deepgram_key=True,
+        has_openai_key=True,
+    )
+    assert select_engine_order("cloud", env) == ["deepgram", "openai"]

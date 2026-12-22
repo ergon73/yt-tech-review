@@ -121,7 +121,7 @@ def cmd_prepare(args: argparse.Namespace) -> int:
                 res = diarize_audio(
                     Path(audio_path_str),
                     out_dir,
-                    engine=args.diar_engine,
+                    engine="cloud" if args.cloud and args.diar_engine == "auto" else args.diar_engine,
                     opts=opts,
                     video_title=manifest.get("title"),
                     video_url=args.url,
@@ -191,6 +191,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_prep.add_argument("--no-video", action="store_true", help="Skip 720p video download and contact sheets")
     p_prep.add_argument("--force-audio", action="store_true", help="Always download compact audio")
     p_prep.add_argument("--diar-engine", choices=VALID_ENGINES, default="auto")
+    p_prep.add_argument("--cloud", action="store_true", help="Cloud-first preset: prefer cloud diarization (Deepgram -> OpenAI) without local GPU")
     p_prep.add_argument("--asr-model", default="large-v3")
     p_prep.add_argument("--language", default=None)
     p_prep.add_argument("--num-speakers", type=int, default=None)
