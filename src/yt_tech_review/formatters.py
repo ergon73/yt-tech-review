@@ -150,6 +150,107 @@ def split_paragraphs(text: str, max_chars: int = 520) -> list[str]:
     return paras
 
 
+def split_long_turns(
+    turns: list[Turn],
+    *,
+    chapters: list[dict[str, Any]] | None = None,
+    max_turn_sec: float = 65.0,
+    max_turn_chars: int = 680,
+) -> list[Turn]:
+    """Split overly long monologue turns into timestamped sentence-aligned chunks.
+
+    Preserves exact verbatim text and aligns split boundaries with YouTube chapter
+    start times whenever chapters fall inside a long turn.
+    """
+    chapter_starts = sorted(
+        float(c["start_time"])
+        for c in (chapters or [])
+        if isinstance(c, dict) and c.get("start_time") is not None
+    )
+
+    result: list[Turn] = []
+    for turn in turns:
+        text = re.sub(r"\s+", " ", turn.text).strip()
+        dur = max(0.0, float(turn.end) - float(turn.start))
+        if not text:
+            continue
+        if dur <= max_turn_sec and len(text) <= max_turn_chars:
+            result.append(turn)
+            continue
+
+        sentences = [s.strip() for s in re.split(r"(?<=[.!?…])\s+", text) if s.strip()]
+        if len(sentences) <= 1:
+            result.append(turn)
+            continue
+
+        total_chars = sum(len(s) for s in sentences)
+        if total_chars <= 0:
+            result.append(turn)
+            continue
+
+        # Estimate proportional [start, end] per sentence within [turn.start, turn.end]
+        sent_spans: list[tuple[float, float, str]] = []
+        cursor_chars = 0
+        for s in sentences:
+            frac_start = cursor_chars / total_chars
+            cursor_chars += len(s)
+            frac_end = cursor_chars / total_chars
+            s_start = round(turn.start + dur * frac_start, 2)
+            s_end = round(turn.start + dur * frac_end, 2)
+            sent_spans.append((s_start, s_end, s))
+
+        # Pending chapter boundaries strictly inside this turn
+        pending_chaps = [c for c in chapter_starts if (turn.start + 5.0) < c < (turn.end - 5.0)]
+        chap_idx = 0
+
+        buf_sents: list[str] = []
+        buf_start = sent_spans[0][0]
+        buf_end = sent_spans[0][1]
+
+        for s_start, s_end, s in sent_spans:
+            crossed_chapter = False
+            while chap_idx < len(pending_chaps) and s_start >= pending_chaps[chap_idx]:
+                crossed_chapter = True
+                chap_idx += 1
+
+            buf_text = " ".join(buf_sents)
+            would_exceed = bool(buf_sents) and (
+                (len(buf_text) + 1 + len(s)) > max_turn_chars
+                or (s_end - buf_start) > max_turn_sec
+            )
+            if buf_sents and (crossed_chapter or would_exceed):
+                result.append(
+                    Turn(
+                        start=buf_start,
+                        end=buf_end,
+                        timestamp=fmt_ts(buf_start),
+                        speaker=turn.speaker,
+                        text=buf_text,
+                    )
+                )
+                buf_sents = [s]
+                buf_start = s_start
+                buf_end = s_end
+            else:
+                if not buf_sents:
+                    buf_start = s_start
+                buf_sents.append(s)
+                buf_end = s_end
+
+        if buf_sents:
+            result.append(
+                Turn(
+                    start=buf_start,
+                    end=max(buf_end, turn.end),
+                    timestamp=fmt_ts(buf_start),
+                    speaker=turn.speaker,
+                    text=" ".join(buf_sents),
+                )
+            )
+
+    return result
+
+
 def summarize_speakers(turns: list[Turn]) -> dict[str, SpeakerStats]:
     totals: dict[str, float] = defaultdict(float)
     counts: dict[str, int] = defaultdict(int)

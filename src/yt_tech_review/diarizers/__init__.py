@@ -5,6 +5,7 @@ from __future__ import annotations
 import sys
 import time
 from pathlib import Path
+from typing import Any
 
 from yt_tech_review.config import EnvironmentReport, probe_environment
 from yt_tech_review.diarizers.base import DiarizeOptions, DiarizerProvider
@@ -13,7 +14,7 @@ from yt_tech_review.diarizers.openai_api import OpenAIDiarizer
 from yt_tech_review.diarizers.openrouter import OpenRouterDiarizer
 from yt_tech_review.diarizers.sherpa_local import SherpaLocalDiarizer
 from yt_tech_review.diarizers.whisperx_local import WhisperXDiarizer
-from yt_tech_review.formatters import summarize_speakers, write_diarization_outputs
+from yt_tech_review.formatters import split_long_turns, summarize_speakers, write_diarization_outputs
 from yt_tech_review.models import DiarizationResult
 
 
@@ -84,6 +85,7 @@ def diarize_audio(
     opts: DiarizeOptions | None = None,
     video_title: str | None = None,
     video_url: str | None = None,
+    chapters: list[dict[str, Any]] | None = None,
 ) -> DiarizationResult:
     opts = opts or DiarizeOptions()
     env = probe_environment()
@@ -91,7 +93,7 @@ def diarize_audio(
     if not candidates:
         raise RuntimeError(
             "No diarization backend is configured for this machine. "
-            "On a travel laptop (no GPU), set DEEPGRAM_API_KEY or OPENAI_API_KEY. "
+            "On a travel laptop (no GPU), set OPENROUTER_API_KEY, DEEPGRAM_API_KEY, or OPENAI_API_KEY. "
             "On a GPU workstation, install `yt-tech-review[local-gpu]`."
         )
 
@@ -102,6 +104,7 @@ def diarize_audio(
         provider = _make_provider(eng_key)
         try:
             turns, detected_lang, duration, model_used = provider.diarize(audio_path, opts)
+            turns = split_long_turns(turns, chapters=chapters)
             elapsed = round(time.perf_counter() - t0, 1)
             fallback_reason = "; ".join(errors) if errors else None
             result = DiarizationResult(

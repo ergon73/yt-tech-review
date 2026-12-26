@@ -139,6 +139,7 @@ def cmd_prepare(args: argparse.Namespace) -> int:
                     opts=opts,
                     video_title=manifest.get("title"),
                     video_url=args.url,
+                    chapters=manifest.get("chapters"),
                 )
                 manifest["diarization"] = res.to_dict(include_turns=False)
 
@@ -147,6 +148,7 @@ def cmd_prepare(args: argparse.Namespace) -> int:
                 out_dir,
                 model=args.polish_model,
                 custom_glossary_path=Path(args.glossary) if args.glossary else None,
+                metadata=manifest,
             )
 
     manifest_path = out_dir / "manifest.json"

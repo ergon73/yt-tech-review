@@ -34,3 +34,33 @@ def test_fold_extra_speakers_assigns_sandwiched_overlap_to_other_host() -> None:
     assert speakers == {"SPEAKER_00", "SPEAKER_01"}
     # The sandwiched overlap inside SPEAKER_01's turns should fold into SPEAKER_00
     assert any(t.text == "А, я понял" and t.speaker == "SPEAKER_00" for t in folded)
+
+
+def test_parse_openrouter_response_uses_word_timestamps_for_overlong_monologue_segment() -> None:
+    words = []
+    t = 0.0
+    for i in range(60):
+        word = f"слово{i}." if (i + 1) % 10 == 0 else f"слово{i}"
+        words.append({"word": word, "start": t, "end": t + 2.0})
+        t += 2.1
+    payload = {
+        "duration": t,
+        "language": "ru",
+        "segments": [
+            {
+                "id": 0,
+                "start": 0.0,
+                "end": t,
+                "text": " ".join(w["word"] for w in words),
+                "speaker": 0,
+            }
+        ],
+        "words": words,
+    }
+    turns, dur, lang = _parse_openrouter_response(payload, offset_sec=0.0)
+    assert lang == "ru"
+    assert dur == t
+    assert len(turns) >= 2
+    assert all(turn.speaker == "SPEAKER_00" for turn in turns)
+    assert turns[0].timestamp == "00:00:00"
+    assert turns[1].start > 0.0

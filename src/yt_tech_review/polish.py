@@ -90,7 +90,7 @@ def polish_turns_with_llm(
         if chap_str:
             context_lines.append(f"Chapters: {chap_str}")
     if glossary:
-        context_lines.append("Reference glossary: " + ", ".join(glossary[:150]))
+        context_lines.append("Reference glossary: " + ", ".join(glossary[:200]))
     context_header = "\n".join(context_lines)
 
     polished: list[Turn] = []
@@ -172,6 +172,7 @@ def polish_transcript_in_dir(
     *,
     model: str | None = None,
     custom_glossary_path: Path | None = None,
+    metadata: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     json_path = out_dir / "transcript_diarized.json"
     if not json_path.exists():
@@ -189,20 +190,28 @@ def polish_transcript_in_dir(
         for t in raw.get("turns", [])
     ]
 
-    # Load optional video metadata from manifest.json / video.info.json for richer glossary context
-    title = None
-    channel = None
-    chapters = None
-    description = None
-    video_url = None
+    # Load optional video metadata from passed manifest, manifest.json, or video.info.json
+    meta: dict[str, Any] = dict(metadata) if metadata else {}
     manifest_path = out_dir / "manifest.json"
-    if manifest_path.exists():
-        m = json.loads(manifest_path.read_text(encoding="utf-8"))
-        title = m.get("title")
-        channel = m.get("channel")
-        chapters = m.get("chapters")
-        description = m.get("description")
-        video_url = m.get("url")
+    if not meta and manifest_path.exists():
+        meta = json.loads(manifest_path.read_text(encoding="utf-8"))
+    info_path = out_dir / "video.info.json"
+    if info_path.exists() and (not meta.get("description") or not meta.get("title")):
+        try:
+            info = json.loads(info_path.read_text(encoding="utf-8"))
+            meta.setdefault("title", info.get("title"))
+            meta.setdefault("channel", info.get("channel") or info.get("uploader"))
+            meta.setdefault("chapters", info.get("chapters"))
+            meta.setdefault("description", info.get("description"))
+            meta.setdefault("url", info.get("webpage_url"))
+        except Exception:
+            pass
+
+    title = meta.get("title")
+    channel = meta.get("channel")
+    chapters = meta.get("chapters")
+    description = meta.get("description")
+    video_url = meta.get("url")
 
     glossary = build_combined_glossary(
         title=title,

@@ -18,18 +18,31 @@ speculative decoding
 acceptance rate
 quantization
 NVFP4
+MXFP4
 FP4
 FP8
 INT4
+QAT
 GGUF
+Q4_K_M
+IQ4_NL
 vLLM
 SGLang
 llama.cpp
+MLX
 Ollama
 LM Studio
+Mamba
+Mamba-2
+DeltaNet
+MTP
 Magnitude
 Strata
 DFlash
+Nemotron
+Cascade-3
+Muse Glimmer
+OpenMDW
 OpenAI
 Anthropic
 Claude
@@ -43,6 +56,8 @@ OpenRouter
 DeepSeek
 Qwen
 Qwen 4
+Qwen4
+Qwen3.8
 Gemini
 Grok
 Mistral
@@ -62,13 +77,30 @@ MAI-Transcribe
 evals
 эвалы
 benchmark
+SWE-bench
+SWE-bench Verified
+DeepSWE
+Terminal-Bench
+NL2Repo
+CyberGym
+AIME
+GPQA Diamond
+Humanity's Last Exam
+HLE
 WER
 DER
 CUDA
 Vulkan
 Metal
 RTX 5090
+RTX 4090
 RTX 3090
+Radeon
+Intel Arc
+Snapdragon
+chat_template
+tool calling
+overthinking
 PyTorch
 ONNX
 TensorRT

@@ -134,41 +134,69 @@ def _fold_extra_speakers(turns: list[Turn], max_speakers: int) -> list[Turn]:
     return merged
 
 
+def _normalize_speaker(raw_spk: Any) -> str:
+    if raw_spk is None:
+        return "SPEAKER_00"
+    if str(raw_spk).isdigit():
+        return f"SPEAKER_{int(raw_spk):02d}"
+    return str(raw_spk)
+
+
 def _parse_openrouter_response(data: dict[str, Any], offset_sec: float) -> tuple[list[Turn], float, str | None]:
     duration = float(data.get("duration") or (data.get("usage") or {}).get("seconds") or 0.0)
     lang = data.get("language")
     segments = data.get("segments") or []
+    raw_words = data.get("words") or []
+
+    # If a single-speaker monologue (or long turn) came back as one giant segment AND word timestamps exist,
+    # prefer word-level grouping with segment speaker labels for accurate per-paragraph timestamps.
+    has_overlong_segment = any(
+        (float(seg.get("end") or 0.0) - float(seg.get("start") or 0.0)) > 55.0
+        or len(str(seg.get("text") or "")) > 650
+        for seg in segments
+    )
 
     turns: list[Turn] = []
-    if segments:
+    if raw_words and (not segments or has_overlong_segment):
+        seg_ranges = [
+            (
+                float(seg.get("start") or 0.0),
+                float(seg.get("end") or float(seg.get("start") or 0.0)),
+                _normalize_speaker(seg.get("speaker")),
+            )
+            for seg in segments
+        ]
+        words = []
+        seg_idx = 0
+        for w in raw_words:
+            ws = float(w.get("start") or 0.0)
+            we = float(w.get("end") or ws)
+            if w.get("speaker") is not None:
+                spk = _normalize_speaker(w.get("speaker"))
+            elif seg_ranges:
+                while seg_idx + 1 < len(seg_ranges) and ws > seg_ranges[seg_idx][1]:
+                    seg_idx += 1
+                spk = seg_ranges[seg_idx][2]
+            else:
+                spk = "SPEAKER_00"
+            words.append(
+                {
+                    "word": w.get("word") or "",
+                    "start": ws + offset_sec,
+                    "end": we + offset_sec,
+                    "speaker": spk,
+                }
+            )
+        turns = words_to_turns(words, max_pause_sec=1.6, max_turn_sec=45.0, max_turn_chars=600)
+    elif segments:
         for seg in segments:
             text = str(seg.get("text") or "").strip()
             if not text:
                 continue
             start = round(float(seg.get("start") or 0.0) + offset_sec, 2)
             end = round(float(seg.get("end") or float(seg.get("start") or 0.0)) + offset_sec, 2)
-            raw_spk = seg.get("speaker")
-            if raw_spk is None:
-                spk = "SPEAKER_00"
-            elif str(raw_spk).isdigit():
-                spk = f"SPEAKER_{int(raw_spk):02d}"
-            else:
-                spk = str(raw_spk)
+            spk = _normalize_speaker(seg.get("speaker"))
             turns.append(Turn(start=start, end=end, timestamp=fmt_ts(start), speaker=spk, text=text))
-    elif data.get("words"):
-        words = []
-        for w in data["words"]:
-            raw_spk = w.get("speaker")
-            spk = f"SPEAKER_{int(raw_spk):02d}" if raw_spk is not None and str(raw_spk).isdigit() else str(raw_spk or "SPEAKER_00")
-            words.append(
-                {
-                    "word": w.get("word") or "",
-                    "start": float(w.get("start") or 0.0) + offset_sec,
-                    "end": float(w.get("end") or 0.0) + offset_sec,
-                    "speaker": spk,
-                }
-            )
-        turns = words_to_turns(words)
     elif data.get("text"):
         text = str(data["text"]).strip()
         turns = [Turn(start=round(offset_sec, 2), end=round(offset_sec + duration, 2), timestamp=fmt_ts(offset_sec), speaker="SPEAKER_00", text=text)]

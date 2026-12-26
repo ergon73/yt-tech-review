@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "yt-tech-review"
-version = "0.3.0"
+version = "0.3.1"
 description = "Hybrid YouTube technical video review toolkit (Lite & Hard modes): two-pass ffmpeg visual triage + pluggable local GPU and cloud ASR/diarization."
 readme = "README.md"
 requires-python = ">=3.11"

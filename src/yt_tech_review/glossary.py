@@ -10,8 +10,19 @@ from typing import Any
 DEFAULT_GLOSSARY_PATH = Path(__file__).resolve().parent / "data" / "default_glossary.txt"
 
 _TOKEN_RE = re.compile(
-    r"\b(?:[A-Z][A-Za-z0-9_.\-+/]{1,28}|[a-z]+[A-Z][A-Za-z0-9_.\-]*|[A-Za-z]+\d+(?:\.\d+)*)\b"
+    r"\b(?:"
+    r"[A-Z][A-Za-z0-9_.\-+/]{1,40}"
+    r"|[a-z]+[A-Z][A-Za-z0-9_.\-+/]*"
+    r"|[A-Za-z]+\d+(?:[.\-][A-Za-z0-9]+)*"
+    r"|[a-z][a-z0-9]*(?:[-./_][a-z0-9]+)+"
+    r")\b"
 )
+
+_STOPWORDS = {
+    "the", "and", "for", "with", "from", "this", "that", "how", "why", "what", "you",
+    "your", "are", "was", "were", "not", "but", "into", "over", "under", "about",
+    "more", "less", "all", "one", "two", "three", "new", "vs", "see", "here",
+}
 
 
 def load_glossary_file(path: Path | None = None) -> list[str]:
@@ -36,9 +47,9 @@ def extract_metadata_terms(
     channel: str | None = None,
     chapters: list[dict[str, Any]] | None = None,
     description: str | None = None,
-    max_terms: int = 60,
+    max_terms: int = 80,
 ) -> list[str]:
-    """Extract likely proper nouns, model names, and tech acronyms from video metadata."""
+    """Extract likely proper nouns, model names, repo slugs, and tech acronyms from video metadata."""
     chunks: list[str] = []
     if title:
         chunks.append(title)
@@ -47,8 +58,8 @@ def extract_metadata_terms(
     if chapters:
         chunks.extend(str(c.get("title", "")) for c in chapters)
     if description:
-        # Take first 2000 chars of description (usually summary + links, before boilerplate)
-        chunks.append(description[:2000])
+        # Take first 4000 chars of description so references / source lists are included
+        chunks.append(description[:4000])
 
     blob = "\n".join(chunks)
     # Strip URLs so host/path noise doesn't pollute glossary
@@ -57,11 +68,14 @@ def extract_metadata_terms(
     found: list[str] = []
     seen: set[str] = set()
     for match in _TOKEN_RE.findall(blob):
-        tok = match.strip(".,;:!?()[]{}\"'")
+        tok = match.strip(".,;:!?()[]{}\"'/-")
         if len(tok) < 2 or tok.isdigit():
             continue
+        # Skip pure numeric dates/timestamps like 2026-12-26 or 1.5
+        if re.fullmatch(r"[\d.\-:/]+", tok):
+            continue
         low = tok.lower()
-        if low in {"the", "and", "for", "with", "from", "this", "that", "how", "why", "what", "you"}:
+        if low in _STOPWORDS:
             continue
         if low not in seen:
             seen.add(low)

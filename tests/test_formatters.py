@@ -4,12 +4,13 @@ from yt_tech_review.formatters import (
     build_initial_prompt,
     fmt_ts,
     rename_speakers_in_dir,
+    split_long_turns,
     split_paragraphs,
     summarize_speakers,
     words_to_turns,
     write_diarization_outputs,
 )
-from yt_tech_review.models import DiarizationResult
+from yt_tech_review.models import DiarizationResult, Turn
 
 
 def test_fmt_ts() -> None:
@@ -81,3 +82,35 @@ def test_write_and_rename_speakers(tmp_path: Path) -> None:
     assert "### [00:00:00] Максим" in md or "### [00:00:01] Максим" in md
     assert "Алексей" in md
     assert "SPEAKER_00" not in md
+
+
+def test_split_long_turns_splits_monologue_by_chapters_and_preserves_text() -> None:
+    sentences = [f"Предложение номер {i} про локальные модели и тесты скорости." for i in range(1, 16)]
+    monologue = Turn(
+        start=0.0,
+        end=300.0,
+        timestamp="00:00:00",
+        speaker="SPEAKER_00",
+        text=" ".join(sentences),
+    )
+    chapters = [
+        {"start_time": 0, "title": "Вступление"},
+        {"start_time": 100, "title": "Архитектура"},
+        {"start_time": 200, "title": "Бенчмарки"},
+    ]
+    split = split_long_turns([monologue], chapters=chapters, max_turn_sec=90.0, max_turn_chars=350)
+    assert len(split) >= 4
+    assert all(t.speaker == "SPEAKER_00" for t in split)
+    assert split[0].start == 0.0
+    assert split[-1].end == 300.0
+    assert " ".join(t.text for t in split) == monologue.text
+    # Ensure distinct non-zero timestamps exist after splitting
+    assert len({t.timestamp for t in split}) == len(split)
+
+
+def test_split_long_turns_keeps_short_dialogue_turns_intact() -> None:
+    turns = [
+        Turn(start=0.0, end=10.0, timestamp="00:00:00", speaker="SPEAKER_00", text="Короткий вопрос."),
+        Turn(start=10.5, end=22.0, timestamp="00:00:10", speaker="SPEAKER_01", text="Короткий ответ."),
+    ]
+    assert split_long_turns(turns) == turns
